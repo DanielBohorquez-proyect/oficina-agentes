@@ -18,6 +18,15 @@ const MUESTRAS_POR_SEGUNDO = 16_000;
 const MAX_SEGUNDOS = 300;
 const MAX_BYTES = MAX_SEGUNDOS * MUESTRAS_POR_SEGUNDO * 2;
 
+/** Orienta al modelo hacia las palabras de esta oficina. */
+const VOCABULARIO =
+  'Hablo con el agente de Backend, el agente de Frontend, el agente N8N y el Coordinador. Encargo, GitHub, Claude.';
+/** Whisper mira 30 s aunque se hable 5: se le recorta la ventana a lo dicho (1500 = 30 s). */
+const ventana = (bytes: number): number => {
+  const segundos = bytes / 2 / MUESTRAS_POR_SEGUNDO;
+  return segundos > 25 ? 0 : Math.max(512, Math.ceil((segundos + 2) * 50));
+};
+
 const carpeta = (): string => path.join(os.homedir(), PIXEL_AGENTS_DIR, 'voz');
 
 function instalada(): { motor: string; modelo: string } | null {
@@ -61,7 +70,10 @@ async function transcribir(pcm: Buffer): Promise<string> {
     return await new Promise<string>((ok, mal) => {
       execFile(
         v.motor,
-        ['-m', v.modelo, '-f', audio, '-l', 'es', '-t', hilos, '-nt', '-np'],
+        [
+          ...['-m', v.modelo, '-f', audio, '-l', 'es', '-t', hilos, '-nt', '-np'],
+          ...['-ac', String(ventana(pcm.length)), '--prompt', VOCABULARIO],
+        ],
         { timeout: 180_000, windowsHide: true, encoding: 'utf8', maxBuffer: 4_000_000 },
         (err, salida) => (err ? mal(err) : ok(limpiarDictado(salida))),
       );

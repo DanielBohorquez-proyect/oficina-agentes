@@ -287,7 +287,13 @@ const PRUEBAS = [
 /** Lo que los bloques activados permiten sin preguntar, como reglas. */
 export function reglasDePropuesta(c: ConfigOficina, carpetas: readonly string[]): string[] {
   return [
-    ...(c.propuesta.leer ? ['WebSearch', ...carpetas.map((d) => `Read(${rutaRegla(d)}/**)`)] : []),
+    ...(c.propuesta.leer
+      ? [
+          'WebSearch',
+          `Read(~/${PIXEL_AGENTS_DIR}/uploads/**)`,
+          ...carpetas.map((d) => `Read(${rutaRegla(d)}/**)`),
+        ]
+      : []),
     ...(c.propuesta.pruebas ? PRUEBAS : []),
   ];
 }
@@ -301,7 +307,10 @@ export function permisosDeSesion(
   return {
     deny: [
       ...vetosEnTodoElDisco(),
-      `Read(~/${PIXEL_AGENTS_DIR}/**)`,
+      // Todo lo de la oficina menos `uploads`: ahí están las capturas que adjunta el usuario.
+      ...['*.json', '*token*', 'oficina/**', 'servers/**', 'hooks/**', 'voz/**', 'ventana/**'].map(
+        (x) => `Read(~/${PIXEL_AGENTS_DIR}/${x})`,
+      ),
       `Edit(~/${PIXEL_AGENTS_DIR}/**)`,
       // Solo el Coordinador escribe a otros; los demás, ni con la herramienta propia de Claude.
       ...(esCoordinador ? [] : ['SendMessage']),
