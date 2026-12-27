@@ -54,7 +54,7 @@ function resumenDe(lista: readonly Accion[]): string {
 }
 
 function Acciones({ lista }: { lista: Accion[] }) {
-  const cambios = lista.filter((a) => a.cambio);
+  const cambios = lista.filter((a) => a.cambio && a.estado === 'ok');
   const fallos = lista.filter((a) => a.estado === 'error').length;
   const enCurso = lista.find((a) => a.estado === 'en-curso');
   return (
@@ -62,11 +62,7 @@ function Acciones({ lista }: { lista: Accion[] }) {
       <details>
         <summary>
           {enCurso ? <span className="of-vivo">{enCurso.titulo}</span> : resumenDe(lista)}
-          {fallos > 0 && (
-            <em>
-              {fallos === 1 ? 'uno falló' : `${String(fallos)} fallaron`}
-            </em>
-          )}
+          {fallos > 0 && <em>{fallos === 1 ? 'uno falló' : `${String(fallos)} fallaron`}</em>}
         </summary>
         <ol>
           {lista.map((a) => (
@@ -97,7 +93,10 @@ function Conversacion({
   const [cuantos, setCuantos] = useState(A_LA_VISTA);
   const zona = useRef<HTMLDivElement>(null);
   const abajo = useRef(true);
-  const visibles = useMemo(() => enBloques((elementos ?? []).slice(-cuantos)), [elementos, cuantos]);
+  const visibles = useMemo(
+    () => enBloques((elementos ?? []).slice(-cuantos)),
+    [elementos, cuantos],
+  );
   const tocados = useMemo(() => archivosDelTurno(elementos ?? []), [elementos]);
 
   useLayoutEffect(() => {
@@ -200,7 +199,13 @@ function hace(cuando: number): string {
 }
 
 /** Las conversaciones anteriores de un agente, para seguir una. */
-function Anteriores({ carpeta, onSeguir }: { carpeta: string; onSeguir: (sesion: string) => void }) {
+function Anteriores({
+  carpeta,
+  onSeguir,
+}: {
+  carpeta: string;
+  onSeguir: (sesion: string) => void;
+}) {
   const lista = useConversations(true);
   const suyas = lista?.directories
     .find((d) => d.path === carpeta)
@@ -223,11 +228,9 @@ interface ChatProps {
   ficha: Ficha;
   movil: boolean;
   onCerrar: () => void;
-  /** Un agente que descansaba ya está en su mesa. */
-  onAbierto: (id: number) => void;
 }
 
-export function Chat({ ficha, movil, onCerrar, onAbierto }: ChatProps) {
+export function Chat({ ficha, movil, onCerrar }: ChatProps) {
   const { id, carpeta } = ficha;
   const { chats, pendientes, estados, tokens } = useOficina();
   const [terminal, setTerminal] = useState(false);
@@ -257,7 +260,6 @@ export function Chat({ ficha, movil, onCerrar, onAbierto }: ChatProps) {
         setAbriendo(false);
         if (m.agentId === undefined) return mal(new Error(m.error ?? 'No he podido abrirlo.'));
         ok();
-        onAbierto(m.agentId);
         if (e.archivos.length) void mandarA(m.agentId, e);
       });
       enviar({
@@ -369,7 +371,9 @@ export function Chat({ ficha, movil, onCerrar, onAbierto }: ChatProps) {
               {carpeta && !abriendo && (
                 <Anteriores
                   carpeta={carpeta}
-                  onSeguir={(s) => void abrir({ texto: '', archivos: [] }, s).catch(() => undefined)}
+                  onSeguir={(s) =>
+                    void abrir({ texto: '', archivos: [] }, s).catch(() => undefined)
+                  }
                 />
               )}
             </div>
@@ -383,8 +387,8 @@ export function Chat({ ficha, movil, onCerrar, onAbierto }: ChatProps) {
           )}
           {ficha.escribible ? (
             <Caja
-              key={carpeta ?? id}
-              clave={carpeta ?? String(id)}
+              key={ficha.clave}
+              clave={ficha.clave}
               nombre={ficha.nombre}
               movil={movil}
               sugerencia={trabajando || suyos.length ? undefined : estado?.siguiente}

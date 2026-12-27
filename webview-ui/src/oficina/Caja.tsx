@@ -70,6 +70,7 @@ export function Caja(p: CajaProps) {
     try {
       await p.onEnviar({ texto: t.trim(), archivos: t === texto ? archivos : [] });
       if (t === texto) {
+        borradores.delete(p.clave);
         setTexto('');
         setArchivos([]);
       }
@@ -169,7 +170,9 @@ export function Caja(p: CajaProps) {
               rows={1}
               value={texto}
               aria-label={`Escribir a ${p.nombre}`}
-              aria-description={sugerida ? `Sugerencia: ${sugerida}. Tabulador para usarla` : undefined}
+              aria-description={
+                sugerida ? `Sugerencia: ${sugerida}. Tabulador para usarla` : undefined
+              }
               placeholder={
                 sugerida
                   ? ''
@@ -277,7 +280,12 @@ export function Caja(p: CajaProps) {
             <Icono de={grabacion ? 'ok' : 'micro'} />
           </button>
           {p.trabajando && !texto.trim() ? (
-            <button className="of-icono enviar" aria-label="Parar" title="Parar" onClick={p.onParar}>
+            <button
+              className="of-icono enviar"
+              aria-label="Parar"
+              title="Parar"
+              onClick={p.onParar}
+            >
               <Icono de="parar" />
             </button>
           ) : (

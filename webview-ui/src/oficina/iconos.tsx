@@ -13,7 +13,8 @@ const TRAZOS = {
   ok: 'M5 12.500l4.500 4.500L19 7',
   descansar: 'M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z',
   silencio: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
-  sonido: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
+  sonido:
+    'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
 } as const;
 
 export function Icono({ de, size = 20 }: { de: keyof typeof TRAZOS; size?: number }) {

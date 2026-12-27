@@ -18,12 +18,26 @@ interface EtiquetasProps {
   onAbrir: (f: Ficha) => void;
 }
 
-export function Etiquetas({ os, fichas, contenedor, zoom, panRef, elegido, onAbrir }: EtiquetasProps) {
+export function Etiquetas({
+  os,
+  fichas,
+  contenedor,
+  zoom,
+  panRef,
+  elegido,
+  onAbrir,
+}: EtiquetasProps) {
   useFrameTick();
   const el = contenedor.current;
   if (!el) return null;
   const dpr = window.devicePixelRatio || 1;
-  const p = overlayProjection(os.getLayout(), el.getBoundingClientRect(), zoom, panRef.current, dpr);
+  const p = overlayProjection(
+    os.getLayout(),
+    el.getBoundingClientRect(),
+    zoom,
+    panRef.current,
+    dpr,
+  );
   return (
     <>
       {fichas.map((f) => {

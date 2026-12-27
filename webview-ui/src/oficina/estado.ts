@@ -159,7 +159,8 @@ export function aplicarTema(): void {
   const oscuro = t === 'oscuro' || (t === 'sistema' && oscuroDelSistema.matches);
   document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = oscuro ? '#12181b' : '#e9eef0';
+  if (meta)
+    meta.content = getComputedStyle(document.documentElement).getPropertyValue('--fondo').trim();
 }
 oscuroDelSistema.addEventListener('change', aplicarTema);
 
@@ -168,7 +169,8 @@ export const avisosActivos = (): boolean =>
   'Notification' in window &&
   Notification.permission === 'granted';
 export async function activarAvisos(si: boolean): Promise<boolean> {
-  const vale = si && 'Notification' in window && (await Notification.requestPermission()) === 'granted';
+  const vale =
+    si && 'Notification' in window && (await Notification.requestPermission()) === 'granted';
   guardar('oficina-avisos', vale ? 'si' : 'no');
   return vale;
 }

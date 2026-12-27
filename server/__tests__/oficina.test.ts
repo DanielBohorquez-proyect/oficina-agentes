@@ -20,6 +20,7 @@ import {
 } from '../src/oficina/reglas.js';
 import { limpiarDictado } from '../src/oficina/voz.js';
 import type { AgentState } from '../src/types.js';
+import { removeTempDir } from './helpers/removeTempDir.js';
 
 let raiz: string;
 let coordinador: string;
@@ -43,7 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   ponerOficina(null);
-  fs.rmSync(raiz, { recursive: true, force: true });
+  removeTempDir(raiz);
 });
 
 function montar() {

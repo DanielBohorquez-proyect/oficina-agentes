@@ -20,7 +20,9 @@ async function aPcm(blob: Blob): Promise<ArrayBuffer> {
     // decodeAudioData ya lo pasa a la frecuencia del contexto.
     const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
     const pcm = new Int16Array(audio.length);
-    const canales = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
+    const canales = Array.from({ length: audio.numberOfChannels }, (_, i) =>
+      audio.getChannelData(i),
+    );
     for (let i = 0; i < pcm.length; i++) {
       const x = canales.reduce((s, canal) => s + canal[i], 0) / canales.length;
       pcm[i] = Math.max(-1, Math.min(1, x)) * 32_767;

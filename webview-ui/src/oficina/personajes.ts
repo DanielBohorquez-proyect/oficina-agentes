@@ -40,25 +40,29 @@ export function hacerFichas(os: OfficeState, p: Datos): Ficha[] {
     const i = p.carpetas.findIndex((d) => d.name === ch.directoryName);
     const d = p.carpetas[i] as Directory | undefined;
     const base = d?.name ?? ch.directoryName ?? 'Agente';
-    const n = (veces.get(base) ?? 0) + 1;
-    veces.set(base, n);
-    const escribible = p.conTerminal.includes(id);
-    if (d && (escribible || !ch.isHeadless)) ocupadas.add(d.path);
+    // Los de fuera (VS Code) van aparte: no ocupan el puesto del agente.
+    const suyo = p.conTerminal.includes(id) || !ch.isHeadless;
+    const n = (veces.get(`${base}${String(suyo)}`) ?? 0) + 1;
+    veces.set(`${base}${String(suyo)}`, n);
+    const principal = d !== undefined && suyo && n === 1;
+    if (principal) ocupadas.add(d.path);
     fichas.push({
+      clave: principal ? `d:${d.path}` : `a:${String(id)}`,
       personaje: id,
       id,
-      nombre: n === 1 ? base : `${base} ${String(n)}`,
+      nombre: `${base}${suyo ? '' : ' (fuera)'}${n === 1 ? '' : ` ${String(n)}`}`,
       carpeta: d?.path,
       tono: tonoDe(i === -1 ? p.carpetas.length + fichas.length : i),
       palette: i === -1 ? ch.palette : paletaDe(d, i),
       repeat: n - 1,
       situacion: p.situacion(id),
-      escribible,
+      escribible: suyo,
     });
   }
   p.carpetas.forEach((d, i) => {
     if (ocupadas.has(d.path)) return;
     fichas.push({
+      clave: `d:${d.path}`,
       personaje: DORMIDO - i,
       nombre: d.name,
       carpeta: d.path,
@@ -117,11 +121,7 @@ export function colocar(
   vertical: boolean,
 ): void {
   // Una mesa por agente configurado y otra por cada uno de más.
-  const deMas = fichas.filter(
-    (f, i) =>
-      f.id !== undefined &&
-      (!f.carpeta || fichas.findIndex((g) => g.carpeta === f.carpeta) !== i),
-  );
+  const deMas = fichas.filter((f) => f.clave.startsWith('a:'));
   const nueva = construirSala({
     mesas: Math.max(2, carpetas.length + deMas.length),
     descanso: carpetas.length,
@@ -168,11 +168,12 @@ export function colocar(
   });
 }
 
-/** Quien descansa no se levanta a pasear. */
-export function dejarDescansar(os: OfficeState): void {
+/** Nadie se va de paseo: cada uno se queda en su mesa o en su sofá, para encontrarlo. */
+export function quedarseEnSuSitio(os: OfficeState): void {
   for (const [id, ch] of os.characters) {
-    if (!esDormido(id)) continue;
-    ch.isActive = false;
+    if (ch.isSubagent || !ch.seatId || ch.matrixEffect) continue;
+    if (esDormido(id)) ch.isActive = false;
     if (ch.state === CharacterState.TYPE) ch.seatTimer = 1000;
+    else if (ch.path.length === 0 && !ch.errands?.length) os.sendToSeat(id);
   }
 }

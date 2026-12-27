@@ -5,7 +5,12 @@ import type { Directory } from '../../../core/src/messages.js';
 import type { BloquePropuesta } from '../../../core/src/oficina.js';
 import type { SoundMoment } from '../../../core/src/soundSetting.js';
 import { previewChime } from '../notificationSound.js';
-import { changeSound, changeSoundEnabled, showSound, useSettings } from '../settings/useSettings.js';
+import {
+  changeSound,
+  changeSoundEnabled,
+  showSound,
+  useSettings,
+} from '../settings/useSettings.js';
 import { transport } from '../transport/index.js';
 import {
   activarAvisos,
@@ -115,11 +120,13 @@ export function Ajustes({
           <Interruptor
             titulo="Cuando te preguntan"
             activo={sound.permissionRequest}
-            onCambio={(v) =>
-              changeSound({ ...sound, permissionRequest: v, waitingForInput: v })
-            }
+            onCambio={(v) => changeSound({ ...sound, permissionRequest: v, waitingForInput: v })}
           />
-          <Interruptor titulo="Cuando acaban" activo={sound.turnDone} onCambio={momento('turnDone')} />
+          <Interruptor
+            titulo="Cuando acaban"
+            activo={sound.turnDone}
+            onCambio={momento('turnDone')}
+          />
           <Interruptor
             titulo="Avisos de Windows"
             nota="Salen cuando estás en otra ventana."
@@ -155,9 +162,7 @@ export function Ajustes({
               titulo={b.titulo}
               nota={b.nota}
               activo={reglas?.propuesta[b.bloque] ?? false}
-              onCambio={(activo) =>
-                enviar({ type: 'oficinaPropuesta', bloque: b.bloque, activo })
-              }
+              onCambio={(activo) => enviar({ type: 'oficinaPropuesta', bloque: b.bloque, activo })}
             />
           ))}
           <p className="of-nota">

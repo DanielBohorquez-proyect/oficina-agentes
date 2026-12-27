@@ -17,34 +17,23 @@ export const tonoDe = (i: number): number => TONOS[i % TONOS.length];
 
 const PUESTO_ANCHO = 5;
 const PUESTO_ALTO = 5;
-const SOFAS_ANCHO = 4;
-const SOFAS_ALTO = 5;
-const SITIOS_POR_GRUPO = 8;
+/** Un sofá por agente, con aire para que su nombre se lea. */
+const SOFA_ANCHO = 5;
+const SOFA_ALTO = 3;
 
-const c = (h: number, s: number, b: number, k = 0): ColorValue => ({ h, s, b, c: k, colorize: true });
-const SUELO_TRABAJO = c(32, 38, 22, -20);
-const SUELO_DESCANSO = c(196, 26, 8, -30);
-const PARED = c(204, 24, -28, -20);
+const c = (h: number, s: number, b: number, k = 0): ColorValue => ({
+  h,
+  s,
+  b,
+  c: k,
+  colorize: true,
+});
+const SUELO_TRABAJO = c(32, 34, 30, -45);
+const SUELO_DESCANSO = c(168, 18, 26, -40);
+const PARED = c(190, 16, -8, -20);
 
 export const mesaDe = (i: number): string => `mesa-${String(i)}`;
-/** El asiento de descanso número `i`, repartidos por los sofás. */
-export function sofaDe(i: number): string {
-  const grupo = Math.floor(i / SITIOS_POR_GRUPO);
-  // Primero los que miran de frente.
-  const [mueble, plaza] = (
-    [
-      ['a', 0],
-      ['a', 1],
-      ['i', 0],
-      ['d', 0],
-      ['i', 1],
-      ['d', 1],
-      ['b', 0],
-      ['b', 1],
-    ] as const
-  )[i % SITIOS_POR_GRUPO];
-  return `sofa-${String(grupo)}-${mueble}${plaza ? `:${String(plaza)}` : ''}`;
-}
+export const sofaDe = (i: number): string => `sofa-${String(i)}`;
 
 export interface Forma {
   mesas: number;
@@ -54,18 +43,20 @@ export interface Forma {
 }
 
 export function construirSala({ mesas, descanso, vertical }: Forma): OfficeLayout {
-  const porFila = vertical ? 2 : Math.min(4, Math.max(3, Math.ceil(Math.sqrt(mesas))));
+  const porFila = vertical ? 3 : Math.min(4, Math.max(3, Math.ceil(Math.sqrt(mesas))));
   const filas = Math.max(1, Math.ceil(mesas / porFila));
-  const grupos = Math.max(1, Math.ceil(descanso / SITIOS_POR_GRUPO));
+  const sofasPorFila = vertical ? 3 : 2;
+  const altoSofas = Math.max(2, Math.ceil(descanso / sofasPorFila)) * SOFA_ALTO + 1;
   const trabajo = { ancho: porFila * PUESTO_ANCHO, alto: filas * PUESTO_ALTO };
   const relax = vertical
-    ? { ancho: trabajo.ancho, alto: SOFAS_ALTO * grupos + 1 }
-    : { ancho: SOFAS_ANCHO + 3, alto: Math.max(trabajo.alto, SOFAS_ALTO * grupos + 1) };
+    ? { ancho: trabajo.ancho, alto: altoSofas }
+    : { ancho: sofasPorFila * SOFA_ANCHO - 1, alto: Math.max(trabajo.alto, altoSofas) };
 
-  // Fila 0: el alto de la pared de arriba. Fila 1 y columna 0: pared.
+  // Fila 0: el alto de la pared de arriba. Fila 1 y columna 0: pared. Abajo no hay
+  // pared, como en una casa de muñecas: taparía la última fila.
   const alto1 = Math.max(trabajo.alto, vertical ? 0 : relax.alto);
   const cols = vertical ? trabajo.ancho + 2 : trabajo.ancho + relax.ancho + 3;
-  const rows = vertical ? alto1 + relax.alto + 5 : alto1 + 3;
+  const rows = vertical ? alto1 + relax.alto + 4 : alto1 + 2;
   const xRelax = vertical ? 1 : trabajo.ancho + 2;
   const yRelax = vertical ? alto1 + 4 : 2;
 
@@ -102,40 +93,28 @@ export function construirSala({ mesas, descanso, vertical }: Forma): OfficeLayou
   for (let i = 0; i < mesas; i++) {
     const x = 1 + (i % porFila) * PUESTO_ANCHO;
     const y = 2 + Math.floor(i / porFila) * PUESTO_ALTO;
-    const color = c(tonoDe(i), 46, 4, -10);
+    const color = c(tonoDe(i), 28, 24, -30);
     for (let dy = 1; dy <= 3; dy++)
       for (let dx = 1; dx <= 3; dx++)
         carpetTiles[(y + dy) * cols + x + dx] = {
           variant: 0,
           color,
-          accentColor: c(tonoDe(i), 40, 34, -10),
+          accentColor: c(tonoDe(i), 34, 44, -20),
           order: i,
         };
     poner(`escritorio-${String(i)}`, 'DESK_FRONT', x + 1, y + 1);
     poner(`pc-${String(i)}`, 'PC_FRONT_OFF', x + 2, y + 1);
-    poner(mesaDe(i), 'CUSHIONED_BENCH', x + 2, y + 3, color);
+    poner(mesaDe(i), 'CUSHIONED_BENCH', x + 2, y + 3, c(tonoDe(i), 40, -4, 0));
     if (i % 3 === 1) poner(`taza-${String(i)}`, 'COFFEE', x + 1, y + 2);
   }
 
-  for (let g = 0; g < grupos; g++) {
-    const x = xRelax + (vertical ? Math.floor((relax.ancho - SOFAS_ANCHO) / 2) : 1);
-    const y = yRelax + 1 + g * SOFAS_ALTO;
-    const id = (m: string): string => `sofa-${String(g)}-${m}`;
-    const tela = c(18, 48, 6, 0);
-    for (let dy = 0; dy < 4; dy++)
-      for (let dx = 0; dx < 4; dx++)
-        carpetTiles[(y + dy) * cols + x + dx] = {
-          variant: 1,
-          color: c(34, 34, 28, -20),
-          accentColor: c(18, 44, 10, -10),
-          order: 100,
-        };
-    poner(id('a'), 'SOFA_FRONT', x + 1, y, tela);
-    poner(id('i'), 'SOFA_SIDE', x, y + 1, tela);
-    poner(id('d'), 'SOFA_SIDE:left', x + 3, y + 1, tela);
-    poner(id('b'), 'SOFA_BACK', x + 1, y + 3, tela);
-    poner(`mesita-${String(g)}`, 'COFFEE_TABLE', x + 1, y + 1);
-    poner(`cafe-${String(g)}`, 'COFFEE', x + 1, y + 2);
+  for (let i = 0; i < descanso; i++) {
+    const x = xRelax + (i % sofasPorFila) * SOFA_ANCHO + 1;
+    const y = yRelax + 1 + Math.floor(i / sofasPorFila) * SOFA_ALTO;
+    poner(sofaDe(i), 'SOFA_FRONT', x, y, c(tonoDe(i), 30, 0, 0));
+    // Entre sofá y sofá, una planta.
+    if (i % sofasPorFila < sofasPorFila - 1)
+      poner(`planta-${String(i)}`, (['PLANT', 'CACTUS', 'PLANT_2'] as const)[i % 3], x + 3, y - 1);
   }
 
   // Paredes y plantas.
@@ -155,9 +134,7 @@ export function construirSala({ mesas, descanso, vertical }: Forma): OfficeLayou
     poner('cuadro-3', 'SMALL_PAINTING_2', xRelax + 5, yPared);
   }
   const abajo = yRelax + relax.alto - 2;
-  poner('planta-1', 'PLANT', xRelax + relax.ancho - 1, yRelax - 1);
-  poner('planta-2', 'PLANT_2', xRelax + relax.ancho - 1, abajo);
-  if (vertical) poner('planta-3', 'PLANT_2', xRelax, abajo);
+  poner('planta-1', 'PLANT', xRelax + relax.ancho - 1, abajo);
 
   return {
     version: 1,

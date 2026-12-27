@@ -1,7 +1,8 @@
 /** El Markdown que usan los agentes, sin HTML: títulos, listas, tablas, código y énfasis. */
 import { Fragment, type ReactNode } from 'react';
 
-const EN_LINEA = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s)>\]]+)/g;
+const EN_LINEA =
+  /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s)>\]]+)/g;
 
 function enLinea(t: string): ReactNode[] {
   return t.split(EN_LINEA).map((p, i) => {
@@ -33,7 +34,7 @@ const LISTA = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/;
 export function Texto({ children }: { children: string }) {
   const lineas = children.split(/\r?\n/);
   const out: ReactNode[] = [];
-  for (let i = 0; i < lineas.length; ) {
+  for (let i = 0; i < lineas.length;) {
     const l = lineas[i];
     const clave = out.length;
     if (l.startsWith('```')) {

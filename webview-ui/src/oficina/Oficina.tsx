@@ -17,7 +17,7 @@ import { aplicarTema, pantalla, useOficina } from './estado.js';
 import { Etiquetas } from './Etiquetas.js';
 import { type Ficha, QUE_HACE, type Situacion } from './ficha.js';
 import { Icono } from './iconos.js';
-import { agentesConfigurados, colocar, dejarDescansar, hacerFichas } from './personajes.js';
+import { agentesConfigurados, colocar, hacerFichas,quedarseEnSuSitio } from './personajes.js';
 import { Retrato } from './Retrato.js';
 
 aplicarTema();
@@ -31,8 +31,6 @@ const nada = (): void => undefined;
 const BARRA = 64;
 
 type Panel = { tipo: 'chat'; clave: string } | { tipo: 'ajustes' } | null;
-/** Una ficha se sigue por su agente o, si descansa, por su carpeta. */
-const claveDe = (f: Ficha): string => (f.id === undefined ? `d:${f.carpeta ?? ''}` : `a:${String(f.id)}`);
 
 export function Oficina() {
   const movil = useIsMobile();
@@ -70,20 +68,27 @@ export function Oficina() {
   useEffect(() => {
     if (!layoutReady) return;
     colocar(os, fichasRef.current, carpetas, movil);
-    dejarDescansar(os);
-    const reloj = setInterval(() => dejarDescansar(os), 1000);
+    quedarseEnSuSitio(os);
+    const reloj = setInterval(() => quedarseEnSuSitio(os), 1000);
     return () => clearInterval(reloj);
   }, [layoutReady, quienes, carpetas, movil]);
 
-  const zoom = useZoomQueEncaja(contenedor, panRef, `${quienes}${String(movil)}${String(layoutReady)}`);
+  const zoom = useZoomQueEncaja(
+    contenedor,
+    panRef,
+    `${quienes}${String(movil)}${String(layoutReady)}`,
+  );
 
   const abrir = useCallback((f: Ficha) => {
     setEligiendo(false);
-    setPanel({ tipo: 'chat', clave: claveDe(f) });
+    setPanel({ tipo: 'chat', clave: f.clave });
   }, []);
   useEffect(() => {
     pantalla.nombre = (id) => fichasRef.current.find((f) => f.id === id)?.nombre ?? 'Un agente';
-    pantalla.abrir = (id) => setPanel({ tipo: 'chat', clave: `a:${String(id)}` });
+    pantalla.abrir = (id) => {
+      const f = fichasRef.current.find((x) => x.id === id);
+      if (f) setPanel({ tipo: 'chat', clave: f.clave });
+    };
   }, []);
   useEffect(() => {
     const tecla = (ev: KeyboardEvent): void => {
@@ -96,7 +101,7 @@ export function Oficina() {
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
-  const ficha = panel?.tipo === 'chat' ? fichas.find((f) => claveDe(f) === panel.clave) : undefined;
+  const ficha = panel?.tipo === 'chat' ? fichas.find((f) => f.clave === panel.clave) : undefined;
   const elegido = ficha?.personaje ?? null;
   const pulsar = useCallback(
     (id: number) => {
@@ -215,13 +220,7 @@ export function Oficina() {
 
       {panel?.tipo === 'ajustes' && <Ajustes carpetas={carpetas} onCerrar={() => setPanel(null)} />}
       {ficha && !officeReadOnly && (
-        <Chat
-          key={ficha.carpeta ?? ficha.id}
-          ficha={ficha}
-          movil={movil}
-          onCerrar={() => setPanel(null)}
-          onAbierto={(id) => setPanel({ tipo: 'chat', clave: `a:${String(id)}` })}
-        />
+        <Chat key={ficha.clave} ficha={ficha} movil={movil} onCerrar={() => setPanel(null)} />
       )}
     </div>
   );

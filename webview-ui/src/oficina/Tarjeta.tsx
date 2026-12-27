@@ -94,7 +94,9 @@ function Preguntas({ p }: { p: Pendiente }) {
             className="of-boton principal"
             disabled={preguntas.some((q) => !respuesta(q.question))}
             onClick={() =>
-              responder(Object.fromEntries(preguntas.map((q) => [q.question, respuesta(q.question)])))
+              responder(
+                Object.fromEntries(preguntas.map((q) => [q.question, respuesta(q.question)])),
+              )
             }
           >
             Contestar
@@ -121,7 +123,8 @@ function Preguntas({ p }: { p: Pendiente }) {
 }
 
 export function Tarjeta({ p }: { p: Pendiente }) {
-  const contestar = (accion: string): void => enviar({ type: 'oficinaResponder', id: p.id, accion });
+  const contestar = (accion: string): void =>
+    enviar({ type: 'oficinaResponder', id: p.id, accion });
   return (
     <section className="of-tarjeta" data-tipo={p.tipo} data-testid="tarjeta" aria-live="assertive">
       {p.tipo === 'pregunta' ? (
@@ -129,7 +132,9 @@ export function Tarjeta({ p }: { p: Pendiente }) {
       ) : (
         <>
           <h3>{p.titulo}</h3>
-          {p.delicado && <p className="of-delicado">{p.delicado}: esto te lo preguntaré siempre.</p>}
+          {p.delicado && (
+            <p className="of-delicado">{p.delicado}: esto te lo preguntaré siempre.</p>
+          )}
           {p.cambio ? (
             <VerCambio cambio={p.cambio} abierto />
           ) : p.tipo === 'plan' ? (
@@ -155,7 +160,7 @@ export function Tarjeta({ p }: { p: Pendiente }) {
             <button className="of-boton" onClick={() => contestar('no')}>
               No
             </button>
-            <button className="of-boton suave" onClick={() => contestar('sencillo')}>
+            <button className="of-boton" onClick={() => contestar('sencillo')}>
               Explícamelo más sencillo
             </button>
           </div>

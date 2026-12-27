@@ -2,6 +2,8 @@
 export type Situacion = 'pregunta' | 'hecho' | 'trabajando' | 'libre' | 'descanso';
 
 export interface Ficha {
+  /** Quien descansa y su agente ya abierto comparten clave: es el mismo chat. */
+  clave: string;
   /** Su personaje en la sala (negativo mientras descansa). */
   personaje: number;
   /** El agente abierto; ausente mientras descansa. */
