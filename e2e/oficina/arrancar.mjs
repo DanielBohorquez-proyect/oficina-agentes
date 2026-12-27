@@ -31,7 +31,9 @@ const puertoLibre = () =>
   });
 
 export async function arrancar({ config = {} } = {}) {
-  const casa = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'oficina-demo-')));
+  const casa = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(process.env.OFICINA_CASA ?? os.tmpdir(), 'oficina-demo-')),
+  );
   const carpeta = (n) => path.join(casa, 'Agentes', n);
   for (const n of NOMBRES) fs.mkdirSync(path.join(carpeta(n), 'src'), { recursive: true });
   const css = path.join(carpeta('Frontend'), 'src', 'formulario.css');
