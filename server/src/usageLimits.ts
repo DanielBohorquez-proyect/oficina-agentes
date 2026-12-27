@@ -55,6 +55,11 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   // A Pixel Office MCP agent's picture of the layout: drawn by an office that
   // may act, so a read-only one can't answer with a picture of its own making.
   'layoutPictureRequest',
+  // Las conversaciones, los permisos y las reglas: solo para quien puede contestar.
+  'oficinaChat',
+  'oficinaPendientes',
+  'oficinaEstado',
+  'oficinaReglas',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

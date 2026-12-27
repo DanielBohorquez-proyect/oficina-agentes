@@ -392,6 +392,10 @@ export interface HookProvider {
       /** Plugin folders this session alone loads (the tutorial's onboarding
        *  skill); nothing is installed. */
       pluginDirs?: readonly string[];
+      /** Un archivo de ajustes (ganchos y permisos) solo para esta sesión. */
+      settingsFile?: string;
+      /** Un archivo con instrucciones que se añaden a las del agente. */
+      appendPromptFile?: string;
     },
   ): {
     command: string;

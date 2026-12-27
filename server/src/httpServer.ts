@@ -24,6 +24,8 @@ import { applyReportedContext } from './contextUsage.js';
 import { registerExternalAssetRoutes } from './externalAssetRoutes.js';
 import type { ExternalAssets } from './externalAssets.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
+import { oficina } from './oficina/oficina.js';
+import { registrarVoz } from './oficina/voz.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
 import { hookProviderById } from './providers/index.js';
 import { printingFolders } from './terminal/terminalPaths.js';
@@ -159,6 +161,8 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
   registerHookRoute(app, options);
   registerUsageRoute(app, options);
   options.officeMcp?.registerRoutes(app);
+  oficina()?.registrarRutas(app);
+  if (!options.embedded) registrarVoz(app, options.token, allowedHostnames);
   registerWebSocketRoute(app, options, allowedHostnames);
   registerTerminalRoutes(app, {
     token: options.token,

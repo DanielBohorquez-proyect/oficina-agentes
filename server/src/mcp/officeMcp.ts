@@ -74,8 +74,9 @@ import { OFFICE_TOOLS } from './tools/index.js';
  *  it back when the launch never happened. */
 export interface AgentMcpAccess {
   /** Mint `agentId`'s token and write its `--mcp-config` file; the file's path,
-   *  or undefined when agents get no MCP (not consented, or not serving). */
-  configFor(agentId: number): string | undefined;
+   *  or undefined when agents get no MCP (not consented, or not serving).
+   *  `cwd` is the folder it runs in (what `allowed` decides on). */
+  configFor(agentId: number, cwd?: string): string | undefined;
   /** Revoke `agentId`'s token and delete its file (no-op when it has none). */
   revoke(agentId: number): void;
 }
@@ -106,6 +107,9 @@ export interface OfficeMcpOptions {
   /** Defaults to every tool in ./tools/. Only those whose `uses` the office
    *  supplies are offered. */
   tools?: readonly OfficeTool[];
+  /** Which agents get the MCP, by folder. Given, it replaces the office-wide
+   *  consent: only those agents have it, the rest never do. */
+  allowed?: (cwd: string) => boolean;
 }
 
 /** The tools a surface's office can serve: each one's capabilities all supplied. */
@@ -136,12 +140,14 @@ export class OfficeMcp implements AgentMcpAccess {
   /** This server's own folder of config files: `<pid>-<random>`, so another
    *  live server's agents are never touched and a crashed one's are pruned. */
   private readonly configDir: string;
+  private readonly allowed: ((cwd: string) => boolean) | undefined;
   private endpoint: string | null = null;
   private detachStore: (() => void) | null = null;
 
   constructor(options: OfficeMcpOptions) {
     this.office = options.office;
     this.provider = options.provider;
+    this.allowed = options.allowed;
     this.allTools = options.tools ?? OFFICE_TOOLS;
     this.tools = toolsFor(options.office, this.allTools);
     this.toolByName = new Map(this.tools.map((tool) => [tool.name, tool]));
@@ -200,8 +206,11 @@ export class OfficeMcp implements AgentMcpAccess {
 
   // ── Tokens ────────────────────────────────────────────────
 
-  configFor(agentId: number): string | undefined {
-    if (!this.endpoint || getOfficeMcpConsent() !== 'granted') return undefined;
+  configFor(agentId: number, cwd?: string): string | undefined {
+    const granted = this.allowed
+      ? cwd !== undefined && this.allowed(cwd)
+      : getOfficeMcpConsent() === 'granted';
+    if (!this.endpoint || !granted) return undefined;
     if (!this.provider.mcpConfigFile) return undefined;
     this.revoke(agentId);
     const token = crypto.randomBytes(OFFICE_MCP_TOKEN_BYTES).toString('base64url');
@@ -346,7 +355,7 @@ export class OfficeMcp implements AgentMcpAccess {
       };
     }
     // Turned off from another process (or by hand): honour it here too.
-    if (getOfficeMcpConsent() !== 'granted') {
+    if (!this.allowed && getOfficeMcpConsent() !== 'granted') {
       this.revokeAll();
       return { refused: 'The Pixel Office MCP is turned off in Pixel Agents settings.' };
     }

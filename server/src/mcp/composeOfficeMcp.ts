@@ -69,6 +69,8 @@ export interface OfficeMcpSurface {
   tutorial?: TutorialSurface;
   /** Defaults to every tool. */
   tools?: readonly OfficeTool[];
+  /** Which agents get the MCP, by folder (OfficeMcpOptions.allowed). */
+  allowed?: (cwd: string) => boolean;
 }
 
 /** One office's Pixel Office MCP, as the server and the surface use it. */
@@ -213,7 +215,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
     mcpGranted: () => getOfficeMcpConsent() === 'granted',
     mcp: {
-      configFor: (agentId) => officeMcp.configFor(agentId),
+      configFor: (agentId, cwd) => officeMcp.configFor(agentId, cwd),
       revoke: (agentId) => officeMcp.revoke(agentId),
     },
     // Never pre-approved for a tool the user switched off.
@@ -255,7 +257,12 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     ...(closing ? { close: closing } : {}),
     ...(surface.pcShells ? { shells: createPcShellOps(surface.pcShells) } : {}),
   };
-  const officeMcp = new OfficeMcp({ office, provider: facts.provider, tools: surface.tools });
+  const officeMcp = new OfficeMcp({
+    office,
+    provider: facts.provider,
+    tools: surface.tools,
+    allowed: surface.allowed,
+  });
   // Tokens die with their agents.
   officeMcp.attach(store);
 
@@ -267,7 +274,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
 
   return {
     office,
-    configFor: (agentId) => officeMcp.configFor(agentId),
+    configFor: (agentId, cwd) => officeMcp.configFor(agentId, cwd),
     revoke: (agentId) => officeMcp.revoke(agentId),
     registerRoutes: (app) => officeMcp.registerRoutes(app),
     setEndpoint(url) {

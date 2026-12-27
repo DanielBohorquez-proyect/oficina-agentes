@@ -190,6 +190,8 @@ function buildLaunchCommand(
   // Added to whatever MCP servers the user configured, never replacing them
   // (no --strict-mcp-config): the file names only the Pixel Office MCP.
   if (opts?.mcpConfig) args.push('--mcp-config', opts.mcpConfig);
+  if (opts?.settingsFile) args.push('--settings', opts.settingsFile);
+  if (opts?.appendPromptFile) args.push('--append-system-prompt-file', opts.appendPromptFile);
   // Loaded for this session only (`--plugin-dir`, one path per flag).
   for (const dir of opts?.pluginDirs ?? []) args.push('--plugin-dir', dir);
   // Claude names an MCP tool mcp__<server>__<tool>; the flag takes one value

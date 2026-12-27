@@ -21,6 +21,7 @@ import {
   listDirectories,
 } from '../directories.js';
 import type { AgentLaunch, AgentLaunchOutcome } from '../mcp/officeOperations.js';
+import { oficina } from '../oficina/oficina.js';
 import { recordCharacterUse } from '../recentCharacters.js';
 import { launchIntoNewWorktree } from '../worktreeLaunch.js';
 import { worktreeOptionsFor } from '../worktreeOptions.js';
@@ -84,6 +85,8 @@ export async function launchIntoDirectory(
   const { store, ptyManager } = deps;
   const { directoryPath, palette } = request;
   const directory = directoryAt(directoryPath ?? process.cwd(), deps.hostDirectories);
+  const no = oficina()?.motivoNoAbrir(directoryPath ?? process.cwd());
+  if (no) return { ok: false, reason: no };
   const checked = checkedAsks(deps, request.asks);
   if (!checked.ok) return checked;
   const launch = (where: Partial<LaunchStandaloneAgentOptions>): number | null => {

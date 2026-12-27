@@ -22,6 +22,7 @@ import {
   getHooksEnabled,
   grantHooksConsent,
   readAreaMappings,
+  readConfig,
   writeAreaMappings,
 } from './configPersistence.js';
 import {
@@ -39,7 +40,9 @@ import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import { terminalGuard } from './mcp/messaging.js';
+import { pasarEncargo } from './mcp/tools/pasarEncargo.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
+import { Oficina, ponerOficina } from './oficina/oficina.js';
 import {
   claudeProvider,
   copyHookScript,
@@ -58,7 +61,11 @@ import { PtySessionManager } from './terminal/ptySessionManager.js';
 import { RemotePtySessions, startPtyHostProcess } from './terminal/remotePtySessions.js';
 import { reattachTerminalAgents } from './terminal/standaloneAgentLauncher.js';
 import { closeStandaloneAgent } from './terminal/standaloneClose.js';
-import { launchForOffice } from './terminal/standaloneLaunches.js';
+import {
+  launchForOffice,
+  launchIntoDirectory,
+  resumeInDirectory,
+} from './terminal/standaloneLaunches.js';
 import { standaloneTutorialSurface } from './terminal/standaloneTutorial.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { setTrustDirectories } from './terminal/trustPrompt.js';
@@ -440,7 +447,30 @@ async function main(): Promise<void> {
     const autoResume = new AutoResume({ store, provider: claudeProvider, terminals });
     setTranscriptRecordCallback((id, record) => autoResume.record(id, record));
     store.on('agentRemoved', (id) => autoResume.forget(id));
+    const launchDeps = {
+      store,
+      runtime,
+      ptyManager,
+      provider: claudeProvider,
+      hostDirectories: [hostDirectory()],
+    };
+    const laOficina = new Oficina({
+      store,
+      terminals,
+      carpetas: () => readConfig().directories.map(({ name, path }) => ({ name, path })),
+      abrir: ({ carpeta, modelo, sesion }) => {
+        const asks = { model: modelo };
+        const deps = { ...launchDeps, mcp: officeMcp };
+        return sesion
+          ? resumeInDirectory(deps, { sessionId: sesion, directoryPath: carpeta, asks })
+          : launchIntoDirectory(deps, { directoryPath: carpeta, asks });
+      },
+    });
+    ponerOficina(laOficina);
     const officeMcp = composeOfficeMcp({
+      // Solo el Coordinador, y solo para pasar encargos.
+      tools: [pasarEncargo],
+      allowed: (cwd) => laOficina.esCoordinador(cwd),
       facts: {
         ...places,
         store,
@@ -519,6 +549,7 @@ async function main(): Promise<void> {
       officeMcp,
     });
     currentConfig = { port: config.port, token: config.token };
+    laOficina.setEndpoint(`http://127.0.0.1:${config.port}`);
     if (args.rotateToken) {
       console.log(
         '[Pixel Agents] Server token rotated: URLs carrying the old token no longer grant access. Open the new URL below on each device.',
@@ -632,6 +663,7 @@ async function main(): Promise<void> {
       autoResume.dispose();
       // Every agent's token dies with this server (and its config files go).
       officeMcp.dispose();
+      laOficina.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

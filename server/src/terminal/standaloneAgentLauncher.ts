@@ -30,6 +30,7 @@ import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { gistOf } from '../messageShow.js';
+import { oficina } from '../oficina/oficina.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
@@ -102,6 +103,12 @@ export function launchStandaloneAgent(
 
   const directory = options.directory;
   const cwd = options.cwd ?? directory?.path ?? process.cwd();
+  // Última barrera: por la vía que sea, nunca en la carpeta de un cliente.
+  const no = oficina()?.motivoNoAbrir(cwd);
+  if (no) {
+    console.error(`[Oficina] ${no} (${cwd})`);
+    return null;
+  }
   const sessionId = options.resume?.sessionId ?? options.sessionId ?? crypto.randomUUID();
 
   if (!provider.buildLaunchCommand) {
@@ -126,7 +133,8 @@ export function launchStandaloneAgent(
   // The Pixel Office MCP, when the user consented: a config file holding a
   // token minted for this agent alone (the path on the command line, never
   // the token). Launches and resumes alike.
-  const mcpConfig = deps.mcp?.configFor(id);
+  const mcpConfig = deps.mcp?.configFor(id, cwd);
+  const sesion = oficina()?.sesionPara(id, cwd);
   const launch = provider.buildLaunchCommand(sessionId, cwd, {
     bypassPermissions: options.asks?.bypassPermissions,
     resume: options.resume !== undefined,
@@ -134,6 +142,8 @@ export function launchStandaloneAgent(
     permissionMode: options.asks?.permissionMode,
     model: options.asks?.model,
     prompt: options.asks?.firstMessage,
+    settingsFile: sesion?.ajustes,
+    appendPromptFile: sesion?.instrucciones,
     ...officeMcpLaunchExtras(mcpConfig, options.preapprovedMcpTools, options.pluginDir),
   });
 

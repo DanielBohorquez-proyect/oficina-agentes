@@ -56,6 +56,7 @@ import type { ExternalAssets, OfficeAssets } from './externalAssets.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
+import { oficina } from './oficina/oficina.js';
 import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
@@ -253,6 +254,8 @@ export function handleClientMessage(
     return;
   }
 
+  if (oficina()?.mensaje(msg, send)) return;
+
   // The Pixel Office MCP's own messages (its consent, its switches, the editing
   // locks and undo, and the tutorial that runs on it): it says which are its.
   if (ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }))) return;
@@ -269,6 +272,7 @@ export function handleClientMessage(
   switch (msg.type) {
     case 'webviewReady':
       handleWebviewReady(send, ctx);
+      if (ctx.privileged) oficina()?.instantanea(send);
       break;
 
     case 'launchAgent': {
