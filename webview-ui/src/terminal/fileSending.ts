@@ -57,7 +57,7 @@ async function locateOnServer(agentId: number, file: File, token: string): Promi
 
 /** Send one file (found in place, else uploaded); resolves with its saved path as terminal text, rejects
  *  with an Error whose message is the reason to show. */
-async function uploadFile(agentId: number, file: File): Promise<string> {
+export async function uploadFile(agentId: number, file: File): Promise<string> {
   if (serverToken === null) throw new Error(uploadFailureReason(401));
   const local = await locateOnServer(agentId, file, serverToken);
   if (local !== null) return local;

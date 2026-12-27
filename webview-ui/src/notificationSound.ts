@@ -18,11 +18,14 @@ import { officeSettings } from './settings/settingsStore.js';
 
 let audioCtx: AudioContext | null = null;
 
-/** Which chime a moment plays: the done chime for a finished turn and for
- *  waiting on input alike, the permission tap for a permission request. */
+const REPEAT_MS = 1500;
+const lastPlayed = { done: 0, permission: 0 };
+
+/** Which chime a moment plays: the done chime for a finished turn, the
+ *  permission tap for whatever waits on the user. */
 const CHIME_OF: Record<SoundMoment, 'done' | 'permission'> = {
   turnDone: 'done',
-  waitingForInput: 'done',
+  waitingForInput: 'permission',
   permissionRequest: 'permission',
 };
 
@@ -122,7 +125,12 @@ export function playChime(moment: SoundMoment): void {
   recordSoundForTests(moment);
   const { soundEnabled, sound } = officeSettings();
   if (!soundEnabled || !sound[moment]) return;
-  void playChimeAt(CHIME_OF[moment], sound.volume);
+  // Una misma pregunta llega por dos caminos (el gancho y la transcripción): suena una vez.
+  const chime = CHIME_OF[moment];
+  const now = Date.now();
+  if (now - lastPlayed[chime] < REPEAT_MS) return;
+  lastPlayed[chime] = now;
+  void playChimeAt(chime, sound.volume);
 }
 
 /** The done chime once at `volume`, whatever the switches: the volume

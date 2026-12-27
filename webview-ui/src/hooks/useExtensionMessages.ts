@@ -46,6 +46,7 @@ import { handleAgentCharacterEditMessage } from '../officeMcp/agentCharacterEdit
 import { handleAgentLayoutEditMessage } from '../officeMcp/agentLayoutEdits.js';
 import { handleOfficeMcpMessage } from '../officeMcp/officeMcpStore.js';
 import { handlePcShellMessage, usePcShells } from '../pcShells/pcShellStore.js';
+import { salaActual } from '../oficina/sala.js';
 import { isE2E, officeRunsTerminals } from '../runtime.js';
 import { handleExternalAssetsMessage } from '../settings/externalAssetsStore.js';
 import { handleHooksStatusMessage } from '../settings/hooksStatusStore.js';
@@ -432,8 +433,8 @@ export function useExtensionMessages(
           console.log('[Webview] Skipping external layout update — editor has unsaved changes');
           return;
         }
-        const rawLayout = msg.layout as OfficeLayout | null;
-        const layout = rawLayout && rawLayout.version === 1 ? migrateLayoutColors(rawLayout) : null;
+        // La oficina dibuja su propia sala (oficina/sala.ts); la guardada no se toca.
+        const layout = migrateLayoutColors(salaActual());
         if (layout) {
           // An agent's edit builds in (the Buildout) in an office already showing
           // the layout, unless the user prefers reduced motion: then, like any

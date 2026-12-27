@@ -6,7 +6,7 @@ import '@xterm/xterm/css/xterm.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import App from './App.tsx';
+import { Oficina } from './oficina/Oficina.js';
 import { isBrowserRuntime } from './runtime';
 
 async function main() {
@@ -18,7 +18,7 @@ async function main() {
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <Oficina />
     </StrictMode>,
   );
 }
