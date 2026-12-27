@@ -16,6 +16,8 @@ interface CajaProps {
   sugerencia?: string;
   rapidas: boolean;
   trabajando: boolean;
+  /** Ahora no se puede cambiar de modelo ni de esfuerzo. */
+  motorFijo: boolean;
   modelo?: string;
   esfuerzo?: string;
   movil: boolean;
@@ -225,6 +227,7 @@ export function Caja(p: CajaProps) {
           />
           <select
             aria-label="Modelo"
+            disabled={p.motorFijo}
             value={MODELOS.find((m) => p.modelo?.includes(m.id))?.id ?? ''}
             onChange={(ev) => p.onModelo({ modelo: ev.target.value })}
           >
@@ -239,6 +242,7 @@ export function Caja(p: CajaProps) {
           </select>
           <select
             aria-label="Esfuerzo"
+            disabled={p.motorFijo}
             value={p.esfuerzo ?? ''}
             onChange={(ev) => p.onModelo({ esfuerzo: ev.target.value })}
           >

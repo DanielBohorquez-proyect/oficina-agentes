@@ -93,10 +93,13 @@ function Conversacion({
   const [cuantos, setCuantos] = useState(A_LA_VISTA);
   const zona = useRef<HTMLDivElement>(null);
   const abajo = useRef(true);
-  const visibles = useMemo(
-    () => enBloques((elementos ?? []).slice(-cuantos)),
-    [elementos, cuantos],
-  );
+  const esperando = pendientes.length > 0;
+  const visibles = useMemo(() => {
+    let lista = (elementos ?? []).slice(-cuantos);
+    // Lo que espera tu respuesta ya está en la tarjeta: no se repite como acción.
+    if (esperando) lista = lista.filter((x) => x.k !== 'accion' || x.estado !== 'en-curso');
+    return enBloques(lista);
+  }, [elementos, cuantos, esperando]);
   const tocados = useMemo(() => archivosDelTurno(elementos ?? []), [elementos]);
 
   useLayoutEffect(() => {
@@ -251,7 +254,7 @@ export function Chat({ ficha, movil, onCerrar }: ChatProps) {
     if (id !== undefined && terminado) enviar({ type: 'oficinaVisto', agentId: id });
   }, [id, terminado]);
 
-  const abrir = (e: Envio, sesion?: string): Promise<void> =>
+  const abrir = (e: Envio, extra: Record<string, unknown> = alNacer): Promise<void> =>
     new Promise((ok, mal) => {
       setAbriendo(true);
       const dejar = alAbrirse((m) => {
@@ -265,8 +268,7 @@ export function Chat({ ficha, movil, onCerrar }: ChatProps) {
       enviar({
         type: 'oficinaAbrir',
         carpeta,
-        ...alNacer,
-        ...(sesion ? { sesion } : {}),
+        ...extra,
         // Con archivos, el mensaje espera a que estén subidos.
         ...(e.archivos.length ? {} : { texto: e.texto }),
       });
@@ -372,7 +374,9 @@ export function Chat({ ficha, movil, onCerrar }: ChatProps) {
                 <Anteriores
                   carpeta={carpeta}
                   onSeguir={(s) =>
-                    void abrir({ texto: '', archivos: [] }, s).catch(() => undefined)
+                    void abrir({ texto: '', archivos: [] }, { ...alNacer, sesion: s }).catch(
+                      () => undefined,
+                    )
                   }
                 />
               )}
@@ -394,13 +398,18 @@ export function Chat({ ficha, movil, onCerrar }: ChatProps) {
               sugerencia={trabajando || suyos.length ? undefined : estado?.siguiente}
               rapidas={id !== undefined && !trabajando && suyos.length === 0 && !!elementos?.length}
               trabajando={trabajando}
+              motorFijo={trabajando || abriendo || suyos.length > 0}
               modelo={estado?.modelo ?? alNacer.modelo}
               esfuerzo={estado?.esfuerzo ?? alNacer.esfuerzo}
               onEnviar={(e) => (id === undefined ? abrir(e) : mandarA(id, e))}
               onParar={() => enviar({ type: 'oficinaParar', agentId: id })}
               onModelo={(m) => {
                 if (id === undefined) setAlNacer({ ...alNacer, ...m });
-                else enviar({ type: 'oficinaModelo', agentId: id, ...m });
+                // Se cierra y se retoma con lo elegido: así vale solo para este agente.
+                else
+                  void abrir({ texto: '', archivos: [] }, { agentId: id, ...m }).catch(
+                    () => undefined,
+                  );
               }}
             />
           ) : (

@@ -47,7 +47,8 @@ export function construirSala({ mesas, descanso, vertical }: Forma): OfficeLayou
   const filas = Math.max(1, Math.ceil(mesas / porFila));
   const sofasPorFila = vertical ? 3 : 2;
   const altoSofas = Math.max(2, Math.ceil(descanso / sofasPorFila)) * SOFA_ALTO + 1;
-  const trabajo = { ancho: porFila * PUESTO_ANCHO, alto: filas * PUESTO_ALTO };
+  // En vertical, una fila más: la pared de en medio tapa la última.
+  const trabajo = { ancho: porFila * PUESTO_ANCHO, alto: filas * PUESTO_ALTO + (vertical ? 1 : 0) };
   const relax = vertical
     ? { ancho: trabajo.ancho, alto: altoSofas }
     : { ancho: sofasPorFila * SOFA_ANCHO - 1, alto: Math.max(trabajo.alto, altoSofas) };

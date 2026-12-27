@@ -143,6 +143,7 @@ export function launchStandaloneAgent(
     model: options.asks?.model,
     prompt: options.asks?.firstMessage,
     settingsFile: sesion?.ajustes,
+    effort: sesion?.esfuerzo,
     appendPromptFile: sesion?.instrucciones,
     ...officeMcpLaunchExtras(mcpConfig, options.preapprovedMcpTools, options.pluginDir),
   });

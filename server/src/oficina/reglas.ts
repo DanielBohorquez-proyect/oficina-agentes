@@ -36,7 +36,8 @@ export interface ConfigOficina {
 
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-export const archivoConfig = (): string => path.join(os.homedir(), PIXEL_AGENTS_DIR, 'oficina.json');
+export const archivoConfig = (): string =>
+  path.join(os.homedir(), PIXEL_AGENTS_DIR, 'oficina.json');
 
 function leerJson(archivo: string): Record<string, unknown> {
   try {
@@ -184,7 +185,10 @@ export function motivoDelicado(
     for (const [patron, motivo] of DELICADOS) if (patron.test(orden)) return motivo;
     const plano = orden.replace(/[\\/]+/g, '/').toLowerCase();
     const enCliente = c.carpetasDelicadas.some((d) => {
-      const n = d.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLowerCase();
+      const n = d
+        .replace(/[\\/]+/g, '/')
+        .replace(/\/+$/, '')
+        .toLowerCase();
       return plano.includes(n) || plano.includes(n.replace(/^([a-z]):/, '/$1'));
     });
     return enCliente || carpetaDelicada(cwd, c) ? 'Toca la carpeta de un cliente' : null;
@@ -265,9 +269,7 @@ export function reglaParaClaude(regla: string): { toolName: string; ruleContent?
 export function vetosEnTodoElDisco(): string[] {
   const p = leerJson(path.join(os.homedir(), '.claude', 'settings.json')).permissions;
   const deny = isRecord(p) && Array.isArray(p.deny) ? p.deny.map(texto) : [];
-  return deny
-    .filter((r) => /^(Read|Edit)\(\*\*\//.test(r))
-    .map((r) => r.replace('(**/', '(//**/'));
+  return deny.filter((r) => /^(Read|Edit)\(\*\*\//.test(r)).map((r) => r.replace('(**/', '(//**/'));
 }
 
 /** Las pruebas de siempre. Claude mira cada parte de una orden encadenada. */

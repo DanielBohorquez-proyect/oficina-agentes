@@ -30,7 +30,10 @@ const ventana = (bytes: number): number => {
 const carpeta = (): string => path.join(os.homedir(), PIXEL_AGENTS_DIR, 'voz');
 
 function instalada(): { motor: string; modelo: string } | null {
-  const motor = path.join(carpeta(), process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli');
+  const motor = path.join(
+    carpeta(),
+    process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli',
+  );
   const modelo = path.join(carpeta(), 'modelo.bin');
   return fs.existsSync(motor) && fs.existsSync(modelo) ? { motor, modelo } : null;
 }
@@ -104,7 +107,9 @@ export function registrarVoz(
       );
       if (no) return reply.code(no.status).send({ error: no.error });
       if (!instalada()) {
-        return reply.code(503).send({ error: 'Falta instalar la voz: node scripts/instalar-voz.mjs' });
+        return reply
+          .code(503)
+          .send({ error: 'Falta instalar la voz: node scripts/instalar-voz.mjs' });
       }
       const pcm = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       if (pcm.length < MUESTRAS_POR_SEGUNDO / 2) return { texto: '' };

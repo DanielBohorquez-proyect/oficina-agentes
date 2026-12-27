@@ -17,7 +17,7 @@ import { aplicarTema, pantalla, useOficina } from './estado.js';
 import { Etiquetas } from './Etiquetas.js';
 import { type Ficha, QUE_HACE, type Situacion } from './ficha.js';
 import { Icono } from './iconos.js';
-import { agentesConfigurados, colocar, hacerFichas,quedarseEnSuSitio } from './personajes.js';
+import { agentesConfigurados, colocar, hacerFichas, quedarseEnSuSitio } from './personajes.js';
 import { Retrato } from './Retrato.js';
 
 aplicarTema();

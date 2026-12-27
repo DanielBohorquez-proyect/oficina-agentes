@@ -394,6 +394,8 @@ export interface HookProvider {
       pluginDirs?: readonly string[];
       /** Un archivo de ajustes (ganchos y permisos) solo para esta sesión. */
       settingsFile?: string;
+      /** El esfuerzo, solo para esta sesión. */
+      effort?: string;
       /** Un archivo con instrucciones que se añaden a las del agente. */
       appendPromptFile?: string;
     },

@@ -1,7 +1,7 @@
 /**
  * Recorre la oficina en un navegador con datos inventados y guarda capturas.
  *   npm run compile
- *   node e2e/oficina/probar.mjs [carpeta de capturas] [pc|movil]
+ *   node e2e/oficina/probar.mjs [carpeta de capturas] [pc|movil|voz]
  */
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -14,7 +14,17 @@ import { arrancar, NOMBRES } from './arrancar.mjs';
 const fotos = process.argv[2] ?? 'capturas';
 fs.mkdirSync(fotos, { recursive: true });
 // El Chrome del sistema: no hace falta descargar otro navegador.
-const nav = await chromium.launch({ channel: process.env.OFICINA_NAVEGADOR ?? 'chrome' });
+const nav = await chromium.launch({
+  channel: process.env.OFICINA_NAVEGADOR ?? 'chrome',
+  // Un micrófono de mentira que dice lo que hay en un WAV.
+  args: process.env.OFICINA_WAV
+    ? [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream',
+        `--use-file-for-fake-audio-capture=${process.env.OFICINA_WAV}%noloop`,
+      ]
+    : [],
+});
 const o = await arrancar();
 const errores = [];
 const abrir = async (opciones) => {
@@ -40,7 +50,11 @@ const paso = async (nombre, f) => {
 };
 let pc;
 let pagina;
-const foto = (p, n) => p.screenshot({ path: path.join(fotos, `${n}.png`) });
+// Medio segundo de margen: sin él salen a mitad de la animación de entrada.
+const foto = async (p, n) => {
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: path.join(fotos, `${n}.png`) });
+};
 const caja = (p = pc) => p.locator('.of-caja textarea');
 const abrirA = async (p, nombre) => {
   await p.getByRole('button', { name: 'Llamar a un agente' }).click();
@@ -134,10 +148,20 @@ async function enPc() {
     await pc.getByText('uno falló').waitFor();
   });
   await paso('modelo y esfuerzo desde el chat', async () => {
+    const arrancaCon = async (patron) => {
+      const limite = Date.now() + 15_000;
+      const ultimo = () =>
+        JSON.parse(o.leer('arranques.jsonl').trim().split('\n').at(-1)).argv.join(' ');
+      while (!patron.test(ultimo()) && Date.now() < limite) await pc.waitForTimeout(200);
+      assert.match(ultimo(), patron);
+    };
     await pc.getByLabel('Modelo').selectOption('sonnet');
+    await arrancaCon(/--resume .*--model sonnet/);
     await pc.getByLabel('Esfuerzo').selectOption('high');
-    await pc.waitForTimeout(1500);
-    assert.match(o.leer('ordenes.txt'), /\/model sonnet[\s\S]*\/effort high/);
+    await arrancaCon(/--resume .*--model sonnet --effort high/);
+    // Escritas en el chat, estas dos cambiarían los ajustes globales del usuario.
+    assert.doesNotMatch(o.leer('ordenes.txt'), /\/(model|effort)/);
+    await pc.getByText('uno falló').waitFor();
   });
   await paso('archivo adjunto: llega su ruta', async () => {
     await pc.locator('.of-caja input[type=file]').setInputFiles({
@@ -175,7 +199,8 @@ async function enPc() {
       assert.equal(a.permisos.deny.includes('SendMessage'), !es, a.cwd);
       assert.equal(a.argv[a.argv.indexOf('--permission-mode') + 1], 'default');
     }
-    assert.equal(arranques.length, 5);
+    // Los cinco agentes, más los dos cambios de modelo y esfuerzo.
+    assert.equal(arranques.length, 7);
   });
   await paso('ver la terminal y volver', async () => {
     await pc.getByRole('button', { name: 'Ver la terminal' }).click();
@@ -197,6 +222,24 @@ async function enPc() {
   await paso('mandar a descansar', async () => {
     await pc.getByRole('button', { name: 'Mandar a descansar' }).click();
     await situacion('Frontend', 'descanso');
+  });
+}
+
+/** Con OFICINA_WAV (lo que se dice) y OFICINA_VOZ (carpeta con el motor y el modelo). */
+async function enVoz() {
+  pc = pagina = await abrir({ viewport: { width: 1440, height: 900 } });
+  await paso('dictar: de la voz al texto, sin salir del ordenador', async () => {
+    await abrirA(pc, 'Frontend');
+    await pc.getByRole('button', { name: 'Dictar' }).click();
+    await pc.waitForTimeout(Number(process.env.OFICINA_SEGUNDOS ?? 8) * 1000);
+    await foto(pc, '16-dictando');
+    const antes = Date.now();
+    await pc.getByRole('button', { name: 'Parar y pasar a texto' }).click();
+    await pc.waitForFunction(() => document.querySelector('.of-caja textarea')?.value, null, {
+      timeout: 40_000,
+    });
+    console.log(`  ${((Date.now() - antes) / 1000).toFixed(1)} s: ${await caja().inputValue()}`);
+    await foto(pc, '17-dictado');
   });
 }
 
@@ -244,7 +287,7 @@ async function enMovil() {
 }
 
 try {
-  await (process.argv[3] === 'movil' ? enMovil() : enPc());
+  await { pc: enPc, movil: enMovil, voz: enVoz }[process.argv[3] ?? 'pc']();
   assert.deepEqual(errores, []);
   console.log('Todo bien');
 } catch (e) {

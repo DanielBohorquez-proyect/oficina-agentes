@@ -187,6 +187,7 @@ function buildLaunchCommand(
   if (opts?.bypassPermissions) args.push('--dangerously-skip-permissions');
   else if (opts?.permissionMode) args.push('--permission-mode', opts.permissionMode);
   if (opts?.model) args.push('--model', opts.model);
+  if (opts?.effort) args.push('--effort', opts.effort);
   // Added to whatever MCP servers the user configured, never replacing them
   // (no --strict-mcp-config): the file names only the Pixel Office MCP.
   if (opts?.mcpConfig) args.push('--mcp-config', opts.mcpConfig);

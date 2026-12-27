@@ -53,8 +53,10 @@ function montar() {
   store.on('broadcast', (m) => enviado.push(m as Record<string, unknown>));
   const tecleado: string[] = [];
   const abrir = vi.fn(async () => ({ ok: true as const, id: 9 }));
+  const cerrar = vi.fn((id: number) => void store.delete(id));
   const o = new Oficina({
     store,
+    cerrar,
     terminals: {
       has: () => true,
       write: (_id: number, b: string) => void tecleado.push(b),
@@ -79,15 +81,34 @@ function montar() {
   agente(1, coordinador);
   agente(2, frontend);
   ponerOficina(o);
-  return { o, store, enviado, tecleado, abrir, agente };
+  return { o, store, enviado, tecleado, abrir, cerrar, agente };
 }
 const nunca = new AbortController().signal;
 const pendiente = (enviado: Array<Record<string, unknown>>) =>
-  (enviado.filter((m) => m.type === 'oficinaPendientes').at(-1)?.pendientes as Array<{
-    id: string;
-    regla?: string;
-    delicado?: string;
-  }>)[0];
+  (
+    enviado.filter((m) => m.type === 'oficinaPendientes').at(-1)?.pendientes as Array<{
+      id: string;
+      regla?: string;
+      delicado?: string;
+    }>
+  )[0];
+
+describe('modelo y esfuerzo', () => {
+  it('cambian retomando la conversación, sin escribir /model ni /effort (tocan los ajustes globales)', async () => {
+    const { o, abrir, cerrar, tecleado } = montar();
+    fs.writeFileSync(
+      path.join(raiz, '2.jsonl'),
+      JSON.stringify({ type: 'user', uuid: 'u', message: { role: 'user', content: 'Hola' } }) +
+        '\n',
+    );
+    o.mensaje({ type: 'oficinaAbrir', carpeta: frontend, agentId: 2, modelo: 'sonnet' }, () => {});
+    await vi.waitFor(() => expect(abrir).toHaveBeenCalled(), { timeout: 3000 });
+    expect(cerrar).toHaveBeenCalledWith(2);
+    expect(abrir).toHaveBeenCalledWith({ carpeta: frontend, modelo: 'sonnet', sesion: '2' });
+    expect(tecleado).toEqual([]);
+    o.dispose();
+  });
+});
 
 describe('quién puede escribir a otros', () => {
   it('solo el Coordinador recibe la herramienta; los demás tienen vetado escribir a nadie', () => {
@@ -95,7 +116,9 @@ describe('quién puede escribir a otros', () => {
     expect(o.esCoordinador(coordinador)).toBe(true);
     expect(o.esCoordinador(frontend)).toBe(false);
     expect(permisosDeSesion(leerConfig(), frontend, [], false).deny).toContain('SendMessage');
-    expect(permisosDeSesion(leerConfig(), coordinador, [], true).ask).toContain('mcp__pixel-office');
+    expect(permisosDeSesion(leerConfig(), coordinador, [], true).ask).toContain(
+      'mcp__pixel-office',
+    );
     o.dispose();
   });
 
@@ -111,7 +134,10 @@ describe('quién puede escribir a otros', () => {
     store.delete(2); // Frontend está cerrado: el encargo lo abre.
     const showMessage = vi.fn();
     const correr = (args: Record<string, string>) =>
-      pasarEncargo.run(args as never, { caller: 1, office: { messaging: { showMessage } } } as never);
+      pasarEncargo.run(
+        args as never,
+        { caller: 1, office: { messaging: { showMessage } } } as never,
+      );
     const encargo = { agente: 'Frontend', encargo: 'Pinta el botón', resumen: 'Botón' };
     expect(JSON.stringify(await correr(encargo))).toContain('Falta el sí');
     expect(abrir).not.toHaveBeenCalled();
@@ -131,7 +157,9 @@ describe('quién puede escribir a otros', () => {
     o.responder(pendiente(enviado).id, { accion: 'si' });
     expect(JSON.stringify(await gancho)).toContain('"allow"');
 
-    expect(JSON.stringify(await correr({ ...encargo, encargo: 'Otra cosa' }))).toContain('Falta el sí');
+    expect(JSON.stringify(await correr({ ...encargo, encargo: 'Otra cosa' }))).toContain(
+      'Falta el sí',
+    );
     expect(JSON.stringify(await correr(encargo))).toContain('entregado');
     expect(abrir).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(await correr(encargo))).toContain('Falta el sí');
@@ -315,7 +343,10 @@ describe('chat', () => {
         linea({
           type: 'user',
           uuid: 'u2',
-          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] },
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+          },
         }) +
         linea({
           type: 'assistant',

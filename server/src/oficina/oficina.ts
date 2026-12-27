@@ -43,6 +43,8 @@ import {
 
 const RUTA_GANCHO = '/api/oficina/gancho';
 const CADA_MS = 400;
+/** Lo que tarda el proceso en soltar su conversación al cerrarse. */
+const ESPERA_CIERRE_MS = 800;
 const ESPERA_ARRANQUE_MS = 60_000;
 /** Un permiso puede esperar un día entero; después sigue el diálogo de la terminal. */
 const ESPERA_GANCHO_S = 86_400;
@@ -80,6 +82,7 @@ export interface PiezasOficina {
     modelo?: string;
     sesion?: string;
   }): Promise<{ ok: true; id: number } | { ok: false; reason: string }>;
+  cerrar(id: number): void;
   /** Las carpetas de los agentes, con su nombre. */
   carpetas(): Array<{ name: string; path: string }>;
 }
@@ -101,6 +104,9 @@ export class Oficina {
   private readonly escribiendo = new Map<number, Promise<unknown>>();
   /** Esfuerzo pedido para el próximo agente que se abra en una carpeta. */
   private readonly esfuerzoAlAbrir = new Map<string, string>();
+  /** Modelo pedido al abrir cada agente: la conversación no lo dice hasta que contesta.
+   *  shortcut: no se entera de un `/model` escrito en la terminal; leer la barra de estado si se usa. */
+  private readonly modeloPedido = new Map<number, string>();
   private readonly reloj: NodeJS.Timeout;
 
   constructor(private readonly p: PiezasOficina) {
@@ -143,7 +149,10 @@ export class Oficina {
   }
 
   /** Los archivos con los que arranca un agente: sus ganchos y permisos, y sus instrucciones. */
-  sesionPara(agentId: number, cwd: string): { ajustes: string; instrucciones: string } | null {
+  sesionPara(
+    agentId: number,
+    cwd: string,
+  ): { ajustes: string; instrucciones: string; esfuerzo?: string } | null {
     if (!this.endpoint) return null;
     this.olvidarSesion(agentId);
     const token = crypto.randomBytes(32).toString('base64url');
@@ -164,7 +173,6 @@ export class Oficina {
     ];
     const esfuerzo = this.esfuerzoAlAbrir.get(clave(cwd));
     const ajustes = {
-      ...(esfuerzo ? { effortLevel: esfuerzo } : {}),
       permissions: permisosDeSesion(
         leerConfig(),
         cwd,
@@ -188,7 +196,7 @@ export class Oficina {
     fs.writeFileSync(archivos[1], INSTRUCCIONES, { mode: 0o600 });
     this.sesiones.set(agentId, { token, cwd, archivos });
     if (esfuerzo) this.estado(agentId).esfuerzo = esfuerzo;
-    return { ajustes: archivos[0], instrucciones: archivos[1] };
+    return { ajustes: archivos[0], instrucciones: archivos[1], esfuerzo };
   }
 
   async abrir(p: {
@@ -204,8 +212,37 @@ export class Oficina {
       this.esfuerzoAlAbrir.set(clave(p.carpeta), p.esfuerzo);
     }
     const abierto = await this.p.abrir({ carpeta: p.carpeta, modelo: p.modelo, sesion: p.sesion });
+    if (abierto.ok && p.modelo) this.modeloPedido.set(abierto.id, p.modelo);
     if (abierto.ok && p.texto?.trim()) void this.escribir(abierto.id, p.texto);
     return abierto;
+  }
+
+  /**
+   * Cambia modelo o esfuerzo cerrando el agente y retomando su conversación.
+   * Escribir `/model` o `/effort` los guardaría como predeterminados en los
+   * ajustes globales del usuario; las opciones de arranque valen solo aquí.
+   */
+  private async cambiarMotor(
+    id: number,
+    pedido: { modelo?: string; esfuerzo?: string },
+  ): ReturnType<Oficina['abrir']> {
+    const agente = this.p.store.get(id);
+    const carpeta = this.sesiones.get(id)?.cwd;
+    if (!agente || !carpeta) return { ok: false, reason: 'Este agente no se abrió aquí.' };
+    if (this.estados.get(id)?.limpiando || this.pendientesDe(id).length > 0) {
+      return { ok: false, reason: 'Está a medias. Cámbialo cuando termine.' };
+    }
+    const c = this.charla(id, agente);
+    c.leer();
+    const sesion = c.elementos.length > 0 ? path.basename(c.archivo, '.jsonl') : undefined;
+    const modelo =
+      pedido.modelo ??
+      this.modeloPedido.get(id) ??
+      MODELOS.find((x) => c.modelo?.includes(x.id))?.id;
+    const esfuerzo = pedido.esfuerzo ?? this.estado(id).esfuerzo;
+    this.p.cerrar(id);
+    await pause(ESPERA_CIERRE_MS);
+    return this.abrir({ carpeta, modelo, esfuerzo, sesion });
   }
 
   // ── Encargos del Coordinador ────────────────────────────────
@@ -265,8 +302,8 @@ export class Oficina {
     for (;;) {
       const pantalla = await this.p.terminals.screen(agentId);
       if (!pantalla) throw new Error('su terminal se ha cerrado');
-      const confianza = /trust this folder|do you trust/i.test(pantalla.text);
-      if (pantalla.bracketedPaste && !confianza) {
+      const previo = /trust this folder|do you trust|resume from summary/i.test(pantalla.text);
+      if (pantalla.bracketedPaste && !previo) {
         if (avisado) this.avisar(agentId, undefined);
         const escribir = (b: string) => this.p.terminals.write(agentId, b);
         await typeInto(escribir, { text: mensaje }, pantalla);
@@ -274,11 +311,11 @@ export class Oficina {
         await typeInto(escribir, { keys: ['enter'] }, pantalla);
         return;
       }
-      if (confianza && !avisado) {
+      if (previo && !avisado) {
         avisado = true;
-        this.avisar(agentId, 'Claude pregunta si confías en esta carpeta. Contesta en la terminal.');
+        this.avisar(agentId, 'Claude pregunta algo antes de empezar. Contéstale en la terminal.');
       }
-      if (Date.now() > limite && !confianza) throw new Error('no ha terminado de arrancar');
+      if (Date.now() > limite && !previo) throw new Error('no ha terminado de arrancar');
       await pause(300);
     }
   }
@@ -318,6 +355,7 @@ export class Oficina {
     this.charlas.delete(id);
     this.estados.delete(id);
     this.vistosBuenos.delete(id);
+    this.modeloPedido.delete(id);
     this.escribiendo.delete(id);
     for (const e of this.pendientesDe(id)) e.contestar({});
   };
@@ -350,7 +388,7 @@ export class Oficina {
         desde,
         elementos: c.elementos.slice(desde),
       });
-      this.cambiar(id, { modelo: c.modelo, siguiente: c.siguiente });
+      this.cambiar(id, { modelo: this.modeloPedido.get(id) ?? c.modelo, siguiente: c.siguiente });
     }
   }
 
@@ -634,8 +672,14 @@ export class Oficina {
         if (!agente) return true;
         const c = this.charla(id, agente);
         c.leer();
-        enviar({ type: 'oficinaChat', agentId: id, desde: 0, elementos: c.elementos, entero: true });
-        this.cambiar(id, { modelo: c.modelo, siguiente: c.siguiente });
+        enviar({
+          type: 'oficinaChat',
+          agentId: id,
+          desde: 0,
+          elementos: c.elementos,
+          entero: true,
+        });
+        this.cambiar(id, { modelo: this.modeloPedido.get(id) ?? c.modelo, siguiente: c.siguiente });
         return true;
       }
       case 'oficinaVisto':
@@ -665,25 +709,23 @@ export class Oficina {
       case 'oficinaLimpiar':
         if (agente) void this.escribir(id, TEXTO_GUARDAR);
         return true;
-      case 'oficinaModelo': {
-        const modelo = MODELOS.find((x) => x.id === m.modelo)?.id;
-        if (agente && modelo) void this.escribir(id, `/model ${modelo}`);
-        if (agente && ESFUERZO.test(texto(m.esfuerzo))) {
-          void this.escribir(id, `/effort ${texto(m.esfuerzo)}`);
-          this.cambiar(id, { esfuerzo: texto(m.esfuerzo) });
-        }
-        return true;
-      }
       case 'oficinaAbrir': {
         const carpeta = texto(m.carpeta);
         if (!this.p.carpetas().some((d) => clave(d.path) === clave(carpeta))) return true;
-        void this.abrir({
-          carpeta,
-          texto: texto(m.texto),
+        const motor = {
           modelo: MODELOS.find((x) => x.id === m.modelo)?.id,
-          esfuerzo: texto(m.esfuerzo),
-          sesion: texto(m.sesion) || undefined,
-        }).then((r) =>
+          esfuerzo: ESFUERZO.test(texto(m.esfuerzo)) ? texto(m.esfuerzo) : undefined,
+        };
+        void (
+          agente
+            ? this.cambiarMotor(id, motor)
+            : this.abrir({
+                carpeta,
+                texto: texto(m.texto),
+                ...motor,
+                sesion: texto(m.sesion) || undefined,
+              })
+        ).then((r) =>
           enviar(
             r.ok
               ? { type: 'oficinaAbierto', carpeta, agentId: r.id }

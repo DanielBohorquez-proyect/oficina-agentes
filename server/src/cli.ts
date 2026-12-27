@@ -458,6 +458,7 @@ async function main(): Promise<void> {
       store,
       terminals,
       carpetas: () => readConfig().directories.map(({ name, path }) => ({ name, path })),
+      cerrar: (id) => closeStandaloneAgent(ptyManager, runtime, id),
       abrir: ({ carpeta, modelo, sesion }) => {
         const asks = { model: modelo };
         const deps = { ...launchDeps, mcp: officeMcp };

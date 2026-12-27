@@ -27,7 +27,8 @@ const corto = (s: string, n = 90): string => {
   const l = s.replace(/\s+/g, ' ').trim();
   return l.length > n ? `${l.slice(0, n - 1)}…` : l;
 };
-const nombre = (ruta: unknown): string => path.basename(texto(ruta).replace(/\\/g, '/')) || 'un archivo';
+const nombre = (ruta: unknown): string =>
+  path.basename(texto(ruta).replace(/\\/g, '/')) || 'un archivo';
 
 /** Una herramienta de Claude, dicha en español llano. */
 export function describirAccion(
@@ -36,7 +37,11 @@ export function describirAccion(
 ): { clase: ClaseAccion; titulo: string; detalle?: string } {
   switch (herramienta) {
     case 'Read':
-      return { clase: 'leer', titulo: `Leer ${nombre(entrada.file_path)}`, detalle: texto(entrada.file_path) };
+      return {
+        clase: 'leer',
+        titulo: `Leer ${nombre(entrada.file_path)}`,
+        detalle: texto(entrada.file_path),
+      };
     case 'Edit':
     case 'MultiEdit':
     case 'NotebookEdit': {
@@ -44,7 +49,11 @@ export function describirAccion(
       return { clase: 'cambiar', titulo: `Cambiar ${nombre(ruta)}`, detalle: texto(ruta) };
     }
     case 'Write':
-      return { clase: 'cambiar', titulo: `Escribir ${nombre(entrada.file_path)}`, detalle: texto(entrada.file_path) };
+      return {
+        clase: 'cambiar',
+        titulo: `Escribir ${nombre(entrada.file_path)}`,
+        detalle: texto(entrada.file_path),
+      };
     case 'Bash':
     case 'PowerShell':
       return {
@@ -54,14 +63,26 @@ export function describirAccion(
       };
     case 'Grep':
     case 'Glob':
-      return { clase: 'buscar', titulo: `Buscar «${corto(texto(entrada.pattern), 50)}»`, detalle: texto(entrada.path) || undefined };
+      return {
+        clase: 'buscar',
+        titulo: `Buscar «${corto(texto(entrada.pattern), 50)}»`,
+        detalle: texto(entrada.path) || undefined,
+      };
     case 'WebSearch':
       return { clase: 'web', titulo: `Buscar en internet «${corto(texto(entrada.query), 60)}»` };
     case 'WebFetch':
-      return { clase: 'web', titulo: `Abrir ${corto(texto(entrada.url), 70)}`, detalle: texto(entrada.url) };
+      return {
+        clase: 'web',
+        titulo: `Abrir ${corto(texto(entrada.url), 70)}`,
+        detalle: texto(entrada.url),
+      };
     case 'Agent':
     case 'Task':
-      return { clase: 'ayuda', titulo: `Pedir ayuda: ${corto(texto(entrada.description), 60)}`, detalle: corto(texto(entrada.prompt), 600) };
+      return {
+        clase: 'ayuda',
+        titulo: `Pedir ayuda: ${corto(texto(entrada.description), 60)}`,
+        detalle: corto(texto(entrada.prompt), 600),
+      };
     case 'Skill':
       return { clase: 'otro', titulo: `Usar la skill ${texto(entrada.skill)}` };
     case 'AskUserQuestion':
@@ -212,7 +233,10 @@ export class Conversacion {
     const corte = todo.lastIndexOf(10);
     this.resto = todo.subarray(corte + 1);
     let desde: number | null = null;
-    const lineas = todo.subarray(0, corte + 1).toString('utf8').split('\n');
+    const lineas = todo
+      .subarray(0, corte + 1)
+      .toString('utf8')
+      .split('\n');
     if (saltaPrimera) lineas.shift();
     for (const linea of lineas) {
       if (!linea.trim()) continue;
